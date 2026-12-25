@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResuCraft · 根据 JD 自动定制简历工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-logo">R</span>
+        <div>
+          <h1 class="brand-title">ResuCraft 简历定制台</h1>
+          <p class="brand-subtitle">对齐 JD 关键词 · 坚持真实不编造 · 红绿对比审阅</p>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnModeStatus" class="status-pill" type="button" title="点击配置 AI 模型">
+        <span class="status-dot"></span>
+        <span id="modeStatusText">演示模式（免 Key）</span>
+      </button>
+      <button id="btnOpenSettings" class="btn btn-secondary" type="button">⚙️ 模型设置</button>
+      <button id="btnOpenHistory" class="btn btn-secondary" type="button">📂 投递档案 <span id="historyCount" class="badge-count">0</span></button>
+      <button id="btnOpenGuide" class="btn btn-ghost" type="button">📖 新手引导</button>
+    </div>
+  </header>
+
+  <!-- 三栏工作区 -->
+  <main class="workspace">
+    <!-- 左栏：输入区 -->
+    <section class="panel panel-input no-print">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab active" data-tab="resume" type="button">1. 全量母版简历</button>
+          <button class="tab" data-tab="jd" type="button">2. 目标岗位 JD</button>
+        </div>
+        <span id="saveIndicator" class="save-hint">已本地自动保存</span>
+      </div>
+
+      <!-- Tab 1: 母版简历 -->
+      <div id="tabResume" class="tab-pane active">
+        <div class="upload-bar">
+          <label class="upload-drop" id="dropZone">
+            <input type="file" id="fileInput" accept=".txt,.md,.docx,.pdf" hidden />
+            <span>📎 点击或拖拽上传简历（支持 <b>.docx / .md / .txt</b>）</span>
+          </label>
+          <button id="btnLoadSampleResume" class="btn btn-link" type="button">载入示例简历</button>
+        </div>
+        <textarea
+          id="masterResumeInput"
+          class="code-textarea"
+          placeholder="把你所有的经历都粘贴在这里（建议包含：姓名、联系方式、自我评价、专业技能、工作经历、项目经历、教育背景）。&#10;&#10;小贴士：母版简历不需要限制在一页内，写得越详细，AI 越容易帮你挑出最匹配 JD 的亮点，而且不会编造经历。"
+        ></textarea>
+      </div>
+
+      <!-- Tab 2: 目标 JD -->
+      <div id="tabJd" class="tab-pane">
+        <div class="form-row-2">
+          <label class="field">
+            <span>目标公司（用于归档）</span>
+            <input id="companyInput" type="text" placeholder="例如：字节跳动 / 某科技公司" />
+          </label>
+          <label class="field">
+            <span>目标岗位名称</span>
+            <input id="roleInput" type="text" placeholder="例如：资深前端 / 产品经理" />
+          </label>
+        </div>
+        <div class="form-row-between">
+          <label class="field" style="flex:1;">
+            <span>改写侧重点</span>
+            <select id="focusSelect">
+              <option value="balanced">综合平衡（兼顾业务价值与执行细节）</option>
+              <option value="tech">偏技术深度与工程架构</option>
+              <option value="business">偏业务增长与商业化结果</option>
+              <option value="management">偏项目统筹与跨部门协作</option>
+            </select>
+          </label>
+          <button id="btnLoadSampleJd" class="btn btn-link" type="button" style="align-self:flex-end;padding-bottom:8px;">载入示例 JD</button>
+        </div>
+        <textarea
+          id="jdInput"
+          class="code-textarea"
+          placeholder="把招聘软件（BOSS直聘、猎聘、官网等）上的完整岗位职责（JD）和任职要求粘贴到这里..."
+        ></textarea>
+      </div>
+
+      <div class="panel-footer">
+        <button id="btnAnalyze" class="btn btn-primary btn-block" type="button">
+          ✨ 开始诊断并定制改写
+        </button>
+      </div>
+    </section>
+
+    <!-- 中栏：诊断报告与 Diff 对比 -->
+    <section class="panel panel-review no-print">
+      <div class="panel-header">
+        <h2 class="panel-title">🔍 匹配诊断与红绿 Diff 审阅</h2>
+        <div id="bulkActions" class="bulk-actions hidden">
+          <button id="btnAcceptAll" class="btn btn-xs btn-emerald" type="button">全部采纳</button>
+          <button id="btnRevertAll" class="btn btn-xs btn-secondary" type="button">全部还原</button>
+        </div>
+      </div>
+
+      <div id="reviewEmpty" class="empty-state">
+        <div class="empty-icon">🧭</div>
+        <h3>准备就绪，等待分析</h3>
+        <p>在左侧填入你的<b>母版简历</b>和<b>目标 JD</b>，点击「开始诊断并定制改写」。</p>
+        <ul class="empty-tips">
+          <li>💡 <b>没申请 API Key？</b> 没关系，默认自带「演示模式」，可直接体验完整流程（载入示例一键测试）。</li>
+          <li>🛡️ <b>防踩坑承诺：</b> 缺失的技能只会单独标出提醒，绝不会偷偷写进你的简历里。</li>
+        </ul>
+      </div>
+
+      <div id="reviewLoading" class="empty-state hidden">
+        <div class="spinner"></div>
+        <h3>正在深度拆解 JD 并比对你的经历…</h3>
+        <p>正在提取核心关键词、生成 STAR 改写建议及面试防穿帮提示，请稍候。</p>
+      </div>
+
+      <div id="reviewContent" class="review-scroll hidden">
+        <!-- 匹配度诊断卡 -->
+        <div class="diag-card">
+          <div class="diag-top">
+            <div class="score-ring">
+              <span id="scoreValue" class="score-num">--</span>
+              <span class="score-label">匹配度</span>
+            </div>
+            <div class="diag-summary-wrap">
+              <div class="diag-badge-row">
+                <span id="analysisModeBadge" class="tag tag-indigo">演示模式</span>
+                <span class="tag tag-slate">仅基于真实经历改写</span>
+              </div>
+              <p id="diagSummary" class="diag-summary"></p>
+            </div>
+          </div>
+          <div class="kw-groups">
+            <div class="kw-row">
+              <span class="kw-label">✅ 已命中：</span>
+              <div id="kwMatched" class="kw-list"></div>
+            </div>
+            <div class="kw-row">
+              <span class="kw-label">🔄 待对齐：</span>
+              <div id="kwAlign" class="kw-list"></div>
+            </div>
+            <div class="kw-row">
+              <span class="kw-label">⚠️ 缺口提醒（未写入简历）：</span>
+              <div id="kwMissing" class="kw-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 数据追问补全卡 -->
+        <div id="followUpSection" class="followup-card hidden">
+          <div class="followup-head">
+            <h3>💬 补充真实数据（让亮点更有说服力）</h3>
+            <span class="followup-sub">以下经历缺少量化指标，填写真实数字后点击「融合」，AI 会帮你重写</span>
+          </div>
+          <div id="followUpList" class="followup-list"></div>
+        </div>
+
+        <!-- Diff 建议列表 -->
+        <div id="diffList" class="diff-list"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：A4 简历实时预览与导出 -->
+    <section class="panel panel-preview">
+      <div class="panel-header no-print">
+        <div class="preview-controls">
+          <select id="densitySelect" class="select-sm" title="页面紧凑度">
+            <option value="compact">紧凑（尽量保 1 页）</option>
+            <option value="normal" selected>标准排版</option>
+            <option value="relaxed">宽松阅读</option>
+          </select>
+          <select id="themeSelect" class="select-sm" title="主题配色">
+            <option value="slate">经典石墨黑</option>
+            <option value="navy">商务深海蓝</option>
+            <option value="indigo">现代靛青</option>
+          </select>
+        </div>
+        <div class="export-actions">
+          <button id="btnSaveVersion" class="btn btn-xs btn-secondary" type="button" title="保存到本地投递档案">💾 存档</button>
+          <button id="btnExportMd" class="btn btn-xs btn-secondary" type="button">📝 MD</button>
+          <button id="btnExportPdf" class="btn btn-xs btn-primary" type="button">📄 导出 PDF</button>
+        </div>
+      </div>
+
+      <div class="preview-canvas">
+        <article id="resumePaper" class="resume-paper density-normal theme-slate">
+          <!-- 动态渲染 A4 简历内容 -->
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- 模型设置 Modal -->
+  <div id="settingsModal" class="modal hidden no-print">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>⚙️ AI 模型引擎设置</h3>
+        <button class="modal-close" data-close="settingsModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="mode-switch">
+          <label class="radio-card">
+            <input type="radio" name="engineMode" value="demo" checked />
+            <div>
+              <strong>演示模式（免 API Key）</strong>
+              <p>使用本地智能规则演示匹配诊断与 Diff 改写流程，适合先体验工具效果。</p>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="engineMode" value="live" />
+            <div>
+              <strong>接入真实大模型 API（推荐正式使用）</strong>
+              <p>支持 DeepSeek、Kimi、通义千问、智谱 GLM、OpenAI 或本地 Ollama。</p>
+            </div>
+          </label>
+        </div>
+
+        <div id="liveConfigFields" class="live-fields disabled">
+          <label class="field">
+            <span>快速选择服务商预设</span>
+            <select id="providerPreset">
+              <option value="deepseek">DeepSeek（性价比极高）</option>
+              <option value="moonshot">月之暗面 Kimi</option>
+              <option value="dashscope">阿里云通义千问 (Qwen)</option>
+              <option value="zhipu">智谱清言 (GLM)</option>
+              <option value="openai">OpenAI 官方</option>
+              <option value="ollama">本地 Ollama（无需联网 Key）</option>
+              <option value="custom">自定义 OpenAI 兼容接口</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>API Base URL</span>
+            <input id="apiBaseUrl" type="text" placeholder="https://api.deepseek.com/v1" />
+          </label>
+          <div class="form-row-2">
+            <label class="field">
+              <span>模型名称 (Model)</span>
+              <input id="apiModel" type="text" placeholder="deepseek-chat" />
+            </label>
+            <label class="field">
+              <span>API Key（仅保存在本机浏览器）</span>
+              <input id="apiKeyInput" type="password" placeholder="sk-..." />
+            </label>
+          </div>
+          <div class="test-row">
+            <button id="btnTestConn" class="btn btn-secondary btn-sm" type="button">🔌 测试连接</button>
+            <span id="testConnStatus" class="test-status"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="settingsModal" type="button">取消</button>
+        <button id="btnSaveSettings" class="btn btn-primary" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 投递版本档案 Modal -->
+  <div id="historyModal" class="modal hidden no-print">
+    <div class="modal-backdrop" data-close="historyModal"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3>📂 本地投递版本档案</h3>
+        <button class="modal-close" data-close="historyModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">每次导出或点击「存档」都会记录你发给该公司的简历版本与当时 JD，方便面试前快速复盘，不会弄混版本。</p>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新手引导 Modal -->
+  <div id="guideModal" class="modal hidden no-print">
+    <div class="modal-backdrop" data-close="guideModal"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>📖 新手 3 分钟上手指南</h3>
+        <button class="modal-close" data-close="guideModal" type="button">✕</button>
+      </div>
+      <div class="modal-body guide-body">
+        <ol class="guide-steps">
+          <li><b>准备一份“母版简历”：</b>把你做过的项目细节、数据尽量全写进去（不用管几页），工具会自动帮你做本地保存。</li>
+          <li><b>粘贴目标岗位 JD：</b>切换到「2. 目标岗位 JD」，粘入招聘要求，选好侧重点后点击「开始诊断并定制改写」。</li>
+          <li><b>审阅“红绿对比”：</b>中间栏会逐条显示修改前后对比与理由。<b>永远点「采纳」你认可且真实的内容</b>；对缺口数字可在追问框里填写真实数据融合进去。</li>
+          <li><b>导出无乱码 PDF：</b>右侧实时预览效果，点击「导出 PDF」后，在浏览器打印弹窗里选择<b>“另存为 PDF”</b>，并取消勾选页眉页脚即可。</li>
+        </ol>
+        <div class="guide-alert">
+          💡 <b>如果还没有 API Key：</b>可以先保持「演示模式」，点击左栏的「载入示例简历」和「载入示例 JD」直接体验完整工作流！
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="guideModal" type="button">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
